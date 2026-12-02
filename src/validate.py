@@ -51,6 +51,14 @@ RULES = {
     },
 }
 
+# columns that together identify one row, inside one day
+KEYS = {
+    "orders.csv": ["order_id"],
+    "order_items.csv": ["order_id", "order_item_id"],
+    "order_payments.csv": ["order_id", "payment_sequential"],
+    "order_reviews.csv": ["order_id", "review_id"],
+}
+
 
 def check_day(day_dir):
     """File level: return a list of problems. Empty list means the day is fine."""
@@ -89,11 +97,12 @@ def check_row(row, rule):
     return reasons
 
 
-def split_file(src, rule, ok_path, bad_path):
+def split_file(src, rule, key_cols, ok_path, bad_path):
     """Write good rows to ok_path, bad rows to bad_path. Return the counts."""
     good = bad = 0
     bad_file = None
     bad_writer = None
+    seen = set()  # keys of the good rows we already kept in this file
     with open(src, newline="", encoding="utf-8") as f_in, \
          open(ok_path, "w", newline="", encoding="utf-8") as f_ok:
         reader = csv.DictReader(f_in)
@@ -103,6 +112,13 @@ def split_file(src, rule, ok_path, bad_path):
         ok_writer.writeheader()
         for row in reader:
             reasons = check_row(row, rule)
+            if not reasons:
+                # key columns are not empty here (the required check passed)
+                key = tuple(row[c].strip() for c in key_cols)
+                if key in seen:
+                    reasons.append("duplicate key (" + ", ".join(key_cols) + ")")
+                else:
+                    seen.add(key)
             if reasons:
                 if bad_writer is None:
                     # the rejected file is only created if there is a bad row
@@ -171,7 +187,7 @@ def main():
     total_bad = 0
     for name, rule in RULES.items():
         table = name.replace(".csv", "")
-        good, bad = split_file(day_dir / name, rule,
+        good, bad = split_file(day_dir / name, rule, KEYS[name],
                                tmp_ok / name,
                                tmp_bad / f"rejected_{table}.csv")
         total_bad += bad
