@@ -13,6 +13,10 @@ x-airflow-common: &airflow-common
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
+    - ./src:/opt/airflow/src
+    - ./data/landing:/opt/airflow/data/landing
+    - ./data/validated:/opt/airflow/data/validated
+    - ./data/quarantine:/opt/airflow/data/quarantine
   user: "50000:0"
 
 services:
