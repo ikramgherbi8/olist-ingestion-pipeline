@@ -95,6 +95,7 @@ services:
     volumes:
       - nifi_conf:/opt/nifi/nifi-current/conf
       - nifi_state:/opt/nifi/nifi-current/state
+      - ./data/validated:/data/validated:ro
 
   airflow-postgres:
     image: postgres:16
