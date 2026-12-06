@@ -96,6 +96,7 @@ services:
       - nifi_conf:/opt/nifi/nifi-current/conf
       - nifi_state:/opt/nifi/nifi-current/state
       - ./data/validated:/data/validated:ro
+      - ./nifi/hadoop-conf:/opt/nifi/hadoop-conf:ro
 
   airflow-postgres:
     image: postgres:16
