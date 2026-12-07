@@ -66,6 +66,7 @@ services:
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
     volumes:
       - ./jars/iceberg-spark-runtime-3.5_2.12-1.11.0.jar:/opt/spark/jars/iceberg-spark-runtime-3.5_2.12-1.11.0.jar
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
     ports:
       - "8090:8080"
       - "7077:7077"
@@ -78,6 +79,7 @@ services:
       SPARK_WORKER_MEMORY: 2g
     volumes:
       - ./jars/iceberg-spark-runtime-3.5_2.12-1.11.0.jar:/opt/spark/jars/iceberg-spark-runtime-3.5_2.12-1.11.0.jar
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
     depends_on:
       - spark-master
 
