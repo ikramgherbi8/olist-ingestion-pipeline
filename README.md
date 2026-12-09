@@ -10,11 +10,9 @@ Planned flow: replayer, Airflow FileSensor, Python validation (with quarantine),
 
 ## Status
 
-Done: Docker Compose base (HDFS, Hive Metastore, Spark, NiFi, Airflow), replayer, validation, Airflow DAG for validation.
-
-In progress: NiFi flow from validated files to HDFS bronze.
-
-Next: Spark + Iceberg silver, gold layer, full backfill.
+Done: Docker Compose base (HDFS, Hive Metastore, Spark, NiFi, Airflow), replayer, validation, Airflow DAG for validation, NiFi bronze ingestion, Iceberg catalog, silver layer.
+In progress: Great Expectations checks on silver.
+Next: reference data in silver, incremental gold, full backfill.
 
 ## Replayer
 
@@ -35,3 +33,36 @@ Not done yet: value checks, and checking that items and payments match an order.
 ## Orchestration
 
 The Airflow DAG `olist_validate_day` runs once per day. A sensor waits for the day's reviews file to appear, then runs the validation for that day.
+
+
+## Bronze (NiFi)
+
+A NiFi flow (ListFile, FetchFile, PutHDFS) copies validated files into HDFS without changing them. Bronze is append-only: each day is written once and never modified. The flow is exported in `nifi/flows/olist_bronze_ingest.json`.
+
+Layout: `/bronze/olist/<table>/ingest_date=<day>/<table>.csv`, for orders, order_items, order_payments and order_reviews.
+
+If the flow is rerun, clear the ListFile state and delete the existing HDFS files first, because PutHDFS fails on conflicts.
+
+## Silver (Spark + Iceberg)
+
+`spark/jobs/silver.py` is one generic PySpark job. It processes one table and one day per run:
+
+1. Reads the day's bronze files.
+2. Casts columns to their types.
+3. Keeps one row per key (the most advanced timestamp wins).
+4. Merges the result into an Iceberg table in the `silver` namespace.
+
+The merge only updates a row if the incoming `ingest_date` is greater than or equal to the existing one, so reruns do not change the result. Each silver table keeps an `ingest_date` column.
+
+Keys:
+
+| Table | Key |
+|---|---|
+| orders | order_id |
+| order_items | order_id, order_item_id |
+| order_payments | order_id, payment_sequential |
+| order_reviews | review_id, order_id |
+
+Catalog settings are in `spark/conf/spark-defaults.conf` (Iceberg on Hive Metastore, warehouse in HDFS).
+
+
