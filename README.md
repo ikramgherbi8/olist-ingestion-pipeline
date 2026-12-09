@@ -65,4 +65,14 @@ Keys:
 
 Catalog settings are in `spark/conf/spark-defaults.conf` (Iceberg on Hive Metastore, warehouse in HDFS).
 
+Run (Git Bash on Windows, the job runs on the Spark cluster):
+
+```
+MSYS_NO_PATHCONV=1 docker compose exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /opt/spark/jobs/silver.py <table> <day>
+```
+
+For example, `orders 2017-06-01`. The job prints the table row count after the merge.
+
+Not verified yet: the update branch of the merge, because the three test days share no keys. For items and payments, duplicate keys within a day are resolved in a repeatable way, but not by newest, since those files have no date.
+
 
