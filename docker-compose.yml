@@ -62,7 +62,7 @@ services:
     ports:
       - "9083:9083"
   spark-master:
-    image: apache/spark:3.5.7-java17
+    build: ./spark
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
     volumes:
       - ./jars/iceberg-spark-runtime-3.5_2.12-1.11.0.jar:/opt/spark/jars/iceberg-spark-runtime-3.5_2.12-1.11.0.jar
