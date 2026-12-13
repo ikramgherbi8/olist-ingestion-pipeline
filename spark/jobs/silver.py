@@ -1,6 +1,8 @@
 import sys
 from pyspark.sql import SparkSession, Window, functions as F
 
+from quality_checks import run_gate
+
 TABLES = {
     "orders": {
         "keys": ["order_id"],
@@ -69,10 +71,13 @@ df = df.withColumn("ingest_date", F.lit(day).cast("date"))
 if cfg["progress"]:
     order = F.greatest(*[F.col(c) for c in cfg["progress"]]).desc_nulls_last()
 else:
-        order = F.struct(*[F.col(c) for c in df.columns]).desc()
+    order = F.struct(*[F.col(c) for c in df.columns]).desc()
 rank = Window.partitionBy(*cfg["keys"]).orderBy(order)
 df = (df.withColumn("_rn", F.row_number().over(rank))
         .filter("_rn = 1").drop("_rn"))
+
+# stop here if the batch breaks a rule, before anything is written
+run_gate(df, table, cfg["keys"])
 
 if not spark.catalog.tableExists(target):
     df.writeTo(target).using("iceberg").create()
