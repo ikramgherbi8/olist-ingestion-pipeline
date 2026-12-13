@@ -28,6 +28,16 @@ RULES = {
         gxe.ExpectColumnValuesToNotBeNull(column="review_score"),
         gxe.ExpectColumnValuesToBeBetween(column="review_score", min_value=1, max_value=5),
     ],
+    "customers": [gxe.ExpectColumnValuesToNotBeNull(column="customer_unique_id")],
+    "products": [],
+    "sellers": [gxe.ExpectColumnValuesToNotBeNull(column="seller_zip_code_prefix")],
+    "geolocation": [
+        gxe.ExpectColumnValuesToBeBetween(column="geolocation_lat", min_value=-90, max_value=90),
+        gxe.ExpectColumnValuesToBeBetween(column="geolocation_lng", min_value=-180, max_value=180),
+    ],
+    "category_translation": [
+        gxe.ExpectColumnValuesToNotBeNull(column="product_category_name_english"),
+    ],
 }
 
 
