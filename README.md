@@ -10,9 +10,8 @@ Planned flow: replayer, Airflow FileSensor, Python validation (with quarantine),
 
 ## Status
 
-Done: Docker Compose base (HDFS, Hive Metastore, Spark, NiFi, Airflow), replayer, validation, Airflow DAG for validation, NiFi bronze ingestion, Iceberg catalog, silver layer.
-In progress: Great Expectations checks on silver.
-Next: reference data in silver, incremental gold, full backfill.
+Done: Docker Compose base (HDFS, Hive Metastore, Spark, NiFi, Airflow), replayer, validation, Airflow DAG for validation, NiFi bronze ingestion, Iceberg catalog, silver layer with Great Expectations checks, reference data in silver.
+Next: incremental gold, full backfill.
 
 ## Replayer
 
@@ -34,7 +33,6 @@ Not done yet: value checks, and checking that items and payments match an order.
 
 The Airflow DAG `olist_validate_day` runs once per day. A sensor waits for the day's reviews file to appear, then runs the validation for that day.
 
-
 ## Bronze (NiFi)
 
 A NiFi flow (ListFile, FetchFile, PutHDFS) copies validated files into HDFS without changing them. Bronze is append-only: each day is written once and never modified. The flow is exported in `nifi/flows/olist_bronze_ingest.json`.
@@ -50,7 +48,10 @@ If the flow is rerun, clear the ListFile state and delete the existing HDFS file
 1. Reads the day's bronze files.
 2. Casts columns to their types.
 3. Keeps one row per key (the most advanced timestamp wins).
-4. Merges the result into an Iceberg table in the `silver` namespace.
+4. Runs the Great Expectations checks. If one fails, the job stops and nothing is written.
+5. Merges the result into an Iceberg table in the `silver` namespace.
+
+The checks are in `spark/jobs/quality_checks.py` (keys not null and unique, no empty or negative amounts, valid order status, review score between 1 and 5). Great Expectations is installed in the Spark master image (`spark/Dockerfile`).
 
 The merge only updates a row if the incoming `ingest_date` is greater than or equal to the existing one, so reruns do not change the result. Each silver table keeps an `ingest_date` column.
 
@@ -75,4 +76,14 @@ For example, `orders 2017-06-01`. The job prints the table row count after the m
 
 Not verified yet: the update branch of the merge, because the three test days share no keys. For items and payments, duplicate keys within a day are resolved in a repeatable way, but not by newest, since those files have no date.
 
+## Reference data
 
+Customers, products, sellers, geolocation and the category translation are static, so they are loaded once, without NiFi. Copy the files into HDFS, then run the job:
+
+```
+MSYS_NO_PATHCONV=1 docker compose cp data/landing/reference namenode:/tmp/reference
+MSYS_NO_PATHCONV=1 docker compose exec namenode hdfs dfs -put -f /tmp/reference /bronze/olist/
+MSYS_NO_PATHCONV=1 docker compose exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /opt/spark/jobs/silver_reference.py
+```
+
+`spark/jobs/silver_reference.py` cleans each file, runs the same checks and overwrites the matching `silver` table, so it is safe to rerun. Geolocation is reduced to one row per zip code prefix (average position, most common city and state).
