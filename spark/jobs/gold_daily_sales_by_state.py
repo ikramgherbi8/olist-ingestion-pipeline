@@ -3,6 +3,7 @@
 # Run gold_fct_orders.py for the same day first: this job reads gold.fct_orders.
 import sys
 from pyspark.sql import SparkSession, functions as F
+from quality_checks import run_gate
 
 day = sys.argv[1]
 target = "gold.daily_sales_by_state"
@@ -45,7 +46,8 @@ daily = (fct.join(dates, "purchase_date")
              F.round(F.avg("days_to_deliver"), 1).alias("avg_days_to_deliver"),
              F.sum(F.when(F.col("is_late"), 1).otherwise(0)).alias("late_orders"),
          ))
-
+# Quality gate: stop here if the batch is bad, before anything is written
+run_gate(daily, "daily_sales_by_state", ["purchase_date", "customer_state"])
 # 4. First run only: create the table, split by purchase date
 if not spark.catalog.tableExists(target):
     daily.writeTo(target).using("iceberg").partitionedBy(F.col("purchase_date")).create()

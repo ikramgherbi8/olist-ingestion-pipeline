@@ -2,6 +2,7 @@
 # Usage: gold_fct_orders.py <day>   e.g. gold_fct_orders.py 2017-06-01
 import sys
 from pyspark.sql import SparkSession, Window, functions as F
+from quality_checks import run_gate
 
 day = sys.argv[1]
 target = "gold.fct_orders"
@@ -69,7 +70,8 @@ fct = (orders.join(changed, "order_id")
            F.when(late_days.isNotNull(), F.greatest(late_days, F.lit(0))).alias("days_late"),
            F.when(late_days.isNotNull(), late_days > 0).alias("is_late"),
        ))
-
+# Quality gate: stop here if the batch is bad, before anything is written
+run_gate(fct, "fct_orders", ["order_id"])
 # 5. First run only: create the table from this batch
 if not spark.catalog.tableExists(target):
     fct.writeTo(target).using("iceberg").create()

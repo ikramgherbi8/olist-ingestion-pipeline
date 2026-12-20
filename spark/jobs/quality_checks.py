@@ -44,6 +44,18 @@ RULES = {
     "category_translation": [
         gxe.ExpectColumnValuesToNotBeNull(column="product_category_name_english"),
     ],
+    "fct_orders": [
+        gxe.ExpectColumnValuesToNotBeNull(column="customer_id"),
+        gxe.ExpectColumnValuesToBeBetween(column="items_revenue", min_value=0),
+    ],
+    "daily_sales_by_state": [
+        gxe.ExpectColumnValuesToBeBetween(column="orders", min_value=1),
+        gxe.ExpectColumnValuesToBeBetween(column="revenue", min_value=0),
+    ],
+    "daily_sales_by_category": [
+        gxe.ExpectColumnValuesToBeBetween(column="orders", min_value=1),
+        gxe.ExpectColumnValuesToBeBetween(column="revenue", min_value=0),
+    ],
 }
 
 
