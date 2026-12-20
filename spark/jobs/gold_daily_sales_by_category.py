@@ -3,7 +3,7 @@
 # Reads silver only, so no other gold job needs to run first.
 import sys
 from pyspark.sql import SparkSession, functions as F
-
+from quality_checks import run_gate
 day = sys.argv[1]
 target = "gold.daily_sales_by_category"
 
@@ -58,7 +58,8 @@ daily = (orders_d.join(items_cat, "order_id")
              F.sum(F.when(canceled, F.col("price")).otherwise(F.lit(0))).alias("lost_revenue"),
              F.sum(F.when(~canceled, F.col("freight_value")).otherwise(F.lit(0))).alias("freight"),
          ))
-
+# Quality gate: stop here if the batch is bad, before anything is written
+run_gate(daily, "daily_sales_by_category", ["purchase_date", "category"])
 # 6. First run only: create the table, split by purchase date
 if not spark.catalog.tableExists(target):
     daily.writeTo(target).using("iceberg").partitionedBy(F.col("purchase_date")).create()
