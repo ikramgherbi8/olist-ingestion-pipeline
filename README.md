@@ -10,8 +10,8 @@ Planned flow: replayer, Airflow FileSensor, Python validation (with quarantine),
 
 ## Status
 
-Done: Docker Compose base (HDFS, Hive Metastore, Spark, NiFi, Airflow), replayer, validation, Airflow DAG for validation, NiFi bronze ingestion, Iceberg catalog, silver layer with Great Expectations checks, reference data in silver.
-Next: incremental gold, full backfill.
+Done: Docker Compose base (HDFS, Hive Metastore, Spark, NiFi, Airflow), replayer, validation, Airflow DAG for validation, NiFi bronze ingestion, Iceberg catalog, silver layer with Great Expectations checks, reference data in silver, incremental gold with Great Expectations checks.
+Next: full backfill.
 
 ## Replayer
 
@@ -74,8 +74,6 @@ MSYS_NO_PATHCONV=1 docker compose exec spark-master /opt/spark/bin/spark-submit 
 
 For example, `orders 2017-06-01`. The job prints the table row count after the merge.
 
-Not verified yet: the update branch of the merge, because the three test days share no keys. For items and payments, duplicate keys within a day are resolved in a repeatable way, but not by newest, since those files have no date.
-
 ## Reference data
 
 Customers, products, sellers, geolocation and the category translation are static, so they are loaded once, without NiFi. Copy the files into HDFS, then run the job:
@@ -87,3 +85,21 @@ MSYS_NO_PATHCONV=1 docker compose exec spark-master /opt/spark/bin/spark-submit 
 ```
 
 `spark/jobs/silver_reference.py` cleans each file, runs the same checks and overwrites the matching `silver` table, so it is safe to rerun. Geolocation is reduced to one row per zip code prefix (average position, most common city and state).
+
+## Gold (Spark + Iceberg)
+
+Three jobs in `spark/jobs/`, one day per run. Each one finds the orders that changed on that day in silver, takes their purchase dates, rebuilds those dates completely and replaces only them. Rerunning a day gives the same result.
+
+| Job | Table | One row per |
+|---|---|---|
+| `gold_fct_orders.py` | `gold.fct_orders` | order |
+| `gold_daily_sales_by_state.py` | `gold.daily_sales_by_state` | purchase date + customer state |
+| `gold_daily_sales_by_category.py` | `gold.daily_sales_by_category` | purchase date + product category (English) |
+
+Canceled and unavailable orders are kept: they count in `orders` and `canceled_orders`, and their amount goes to `lost_revenue` instead of `revenue`. Products with no category are grouped under `unknown`. Run `gold_fct_orders.py` first, because the state job reads it.
+
+Each job runs the Great Expectations checks from `quality_checks.py` before writing. If one fails, the job stops and nothing is written.
+
+Run:
+MSYS_NO_PATHCONV=1 docker compose exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /opt/spark/jobs/<job>.py <day>
+
