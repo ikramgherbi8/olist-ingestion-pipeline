@@ -157,7 +157,7 @@ def main():
     if problems:
         if quarantine.exists():
             print(f"{day}: already in quarantine, skipping")
-            return
+            raise SystemExit(99)
         tmp = quarantine.with_name(day + ".tmp")
         if tmp.exists():
             shutil.rmtree(tmp)
@@ -168,7 +168,7 @@ def main():
         print(f"{day}: quarantine (whole day)")
         for p in problems:
             print("  -", p)
-        return
+        raise SystemExit(99)
 
     if validated.exists():
         print(f"{day}: already validated, skipping")
