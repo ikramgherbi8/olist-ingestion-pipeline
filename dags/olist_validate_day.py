@@ -27,4 +27,14 @@ with DAG(
         bash_command="cd /opt/airflow && python src/validate.py --day {{ ds }}",
     )
 
-    wait_for_day >> validate_day
+    # Runs silver for the orders table, inside the Spark master container
+    silver_orders = BashOperator(
+        task_id="silver_orders",
+        bash_command=(
+            "docker exec olist-spark-master-1 /opt/spark/bin/spark-submit "
+            "--master spark://spark-master:7077 "
+            "/opt/spark/jobs/silver.py orders {{ ds }}"
+        ),
+    )
+    
+    wait_for_day >> validate_day >> silver_orders
