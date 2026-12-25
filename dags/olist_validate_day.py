@@ -37,4 +37,31 @@ with DAG(
         ),
     )
     
-    wait_for_day >> validate_day >> silver_orders
+    silver_order_items = BashOperator(
+        task_id="silver_order_items",
+        bash_command=(
+            "docker exec olist-spark-master-1 /opt/spark/bin/spark-submit "
+            "--master spark://spark-master:7077 "
+            "/opt/spark/jobs/silver.py order_items {{ ds }}"
+        ),
+    )
+
+    silver_order_payments = BashOperator(
+        task_id="silver_order_payments",
+        bash_command=(
+            "docker exec olist-spark-master-1 /opt/spark/bin/spark-submit "
+            "--master spark://spark-master:7077 "
+            "/opt/spark/jobs/silver.py order_payments {{ ds }}"
+        ),
+    )
+
+    silver_order_reviews = BashOperator(
+        task_id="silver_order_reviews",
+        bash_command=(
+            "docker exec olist-spark-master-1 /opt/spark/bin/spark-submit "
+            "--master spark://spark-master:7077 "
+            "/opt/spark/jobs/silver.py order_reviews {{ ds }}"
+        ),
+    )
+
+    wait_for_day >> validate_day >> silver_orders >> silver_order_items >> silver_order_payments >> silver_order_reviews
