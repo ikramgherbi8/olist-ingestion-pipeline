@@ -4,14 +4,9 @@ Automated, incremental lakehouse ingestion: Airflow, NiFi, HDFS, Spark, Iceberg,
 
 ## Overview
 
-A replayer simulates a source system that delivers Olist e-commerce data one day at a time. Each day is validated, then ingested into a lakehouse. Everything runs locally with Docker Compose.
+A replayer simulates a source system that delivers Olist e-commerce data one day at a time. Each day is validated, loaded into a lakehouse and aggregated. Everything runs locally with Docker Compose.
 
-Planned flow: replayer, Airflow FileSensor, Python validation (with quarantine), NiFi, HDFS bronze (append-only), Spark + Iceberg silver (incremental, with Great Expectations checks), incremental gold. Hive Metastore is the catalog.
-
-## Status
-
-Done: Docker Compose base (HDFS, Hive Metastore, Spark, NiFi, Airflow), replayer, validation, Airflow DAG for validation, NiFi bronze ingestion, Iceberg catalog, silver layer with Great Expectations checks, reference data in silver, incremental gold with Great Expectations checks.
-Next: full backfill.
+Flow: replayer, Airflow FileSensor, Python validation (with quarantine), NiFi, HDFS bronze (append-only), Spark + Iceberg silver (incremental, with Great Expectations checks), incremental gold. Hive Metastore is the catalog.
 
 ## Replayer
 
@@ -31,7 +26,16 @@ Not done yet: value checks, and checking that items and payments match an order.
 
 ## Orchestration
 
-The Airflow DAG `olist_validate_day` runs once per day. A sensor waits for the day's reviews file to appear, then runs the validation for that day.
+The Airflow DAG `olist_validate_day` runs once per day:
+
+1. Waits for the day's reviews file.
+2. Validates the day. If the whole day is quarantined, the remaining tasks are skipped.
+3. Runs the four silver jobs, one after another.
+4. Runs the three gold jobs.
+
+Spark jobs are started with `docker exec` through the Docker socket, mounted on the scheduler only.
+
+NiFi runs outside the DAG and must have copied the day to bronze before the silver tasks start.
 
 ## Bronze (NiFi)
 
@@ -101,5 +105,7 @@ Canceled and unavailable orders are kept: they count in `orders` and `canceled_o
 Each job runs the Great Expectations checks from `quality_checks.py` before writing. If one fails, the job stops and nothing is written.
 
 Run:
-MSYS_NO_PATHCONV=1 docker compose exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /opt/spark/jobs/<job>.py <day>
 
+```
+MSYS_NO_PATHCONV=1 docker compose exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /opt/spark/jobs/<job>.py <day>
+```
