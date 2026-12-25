@@ -64,4 +64,32 @@ with DAG(
         ),
     )
 
+    gold_fct_orders = BashOperator(
+        task_id="gold_fct_orders",
+        bash_command=(
+            "docker exec olist-spark-master-1 /opt/spark/bin/spark-submit "
+            "--master spark://spark-master:7077 "
+            "/opt/spark/jobs/gold_fct_orders.py {{ ds }}"
+        ),
+    )
+
+    gold_sales_by_state = BashOperator(
+        task_id="gold_sales_by_state",
+        bash_command=(
+            "docker exec olist-spark-master-1 /opt/spark/bin/spark-submit "
+            "--master spark://spark-master:7077 "
+            "/opt/spark/jobs/gold_daily_sales_by_state.py {{ ds }}"
+        ),
+    )
+
+    gold_sales_by_category = BashOperator(
+        task_id="gold_sales_by_category",
+        bash_command=(
+            "docker exec olist-spark-master-1 /opt/spark/bin/spark-submit "
+            "--master spark://spark-master:7077 "
+            "/opt/spark/jobs/gold_daily_sales_by_category.py {{ ds }}"
+        ),
+    )
+
     wait_for_day >> validate_day >> silver_orders >> silver_order_items >> silver_order_payments >> silver_order_reviews
+    silver_order_reviews >> gold_fct_orders >> gold_sales_by_state >> gold_sales_by_category
