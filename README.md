@@ -22,8 +22,6 @@ Flow: replayer, Airflow FileSensor, Python validation (with quarantine), NiFi, H
 
 Good rows go to `data/validated/<day>/`. Bad rows, or the whole day if the files themselves are bad, go to `data/quarantine/<day>/`. The script is stateless and skips a day that is already done, so running it twice is safe.
 
-Not done yet: value checks, and checking that items and payments match an order.
-
 ## Orchestration
 
 The Airflow DAG `olist_validate_day` runs once per day:
