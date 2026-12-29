@@ -33,7 +33,7 @@ The Airflow DAG `olist_validate_day` runs once per day:
 
 Spark jobs are started with `docker exec` through the Docker socket, mounted on the scheduler only.
 
-NiFi runs outside the DAG and must have copied the day to bronze before the silver tasks start.
+NiFi runs outside the DAG. A sensor waits for the day's four files in bronze before the silver tasks start.
 
 ## Bronze (NiFi)
 
